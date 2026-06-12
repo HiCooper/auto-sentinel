@@ -20,6 +20,7 @@ type DiagnoseInput struct {
 	RawLog      string `json:"raw_log"`
 	RepoPath    string `json:"repo_path"`
 	DocsPath    string `json:"docs_path"`
+	Description string `json:"description"`
 }
 
 type DiagnoseResult struct {
@@ -63,16 +64,23 @@ func Diagnose(input DiagnoseInput) (*DiagnoseResult, error) {
 
 func buildPrompt(input DiagnoseInput) string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("你是 %s 服务的 SRE 专家。请分析以下线上错误：\n\n", input.ServiceName))
-	if input.RawLog != "" {
-		sb.WriteString(fmt.Sprintf("原始日志:\n%s\n\n", input.RawLog))
-	}
-	sb.WriteString(fmt.Sprintf("错误码: %s\n", input.ErrorCode))
-	sb.WriteString(fmt.Sprintf("错误消息: %s\n", input.Message))
-	sb.WriteString(fmt.Sprintf("位置: %s:%d\n", input.File, input.Line))
-	sb.WriteString(fmt.Sprintf("处理函数: %s\n", input.Handler))
-	if input.StackTrace != "" {
-		sb.WriteString(fmt.Sprintf("堆栈: %s\n", input.StackTrace))
+
+	if input.Description != "" {
+		sb.WriteString(fmt.Sprintf("你是 %s 服务的 SRE 专家。请分析以下问题：\n\n", input.ServiceName))
+		sb.WriteString(input.Description)
+		sb.WriteString("\n\n")
+	} else {
+		sb.WriteString(fmt.Sprintf("你是 %s 服务的 SRE 专家。请分析以下线上错误：\n\n", input.ServiceName))
+		if input.RawLog != "" {
+			sb.WriteString(fmt.Sprintf("原始日志:\n%s\n\n", input.RawLog))
+		}
+		sb.WriteString(fmt.Sprintf("错误码: %s\n", input.ErrorCode))
+		sb.WriteString(fmt.Sprintf("错误消息: %s\n", input.Message))
+		sb.WriteString(fmt.Sprintf("位置: %s:%d\n", input.File, input.Line))
+		sb.WriteString(fmt.Sprintf("处理函数: %s\n", input.Handler))
+		if input.StackTrace != "" {
+			sb.WriteString(fmt.Sprintf("堆栈: %s\n", input.StackTrace))
+		}
 	}
 	sb.WriteString("\n请执行以下操作：\n")
 	sb.WriteString("1. 阅读错误位置的源码文件\n")

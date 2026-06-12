@@ -9,6 +9,13 @@ type Config struct {
 	Server   ServerConfig
 	Database DatabaseConfig
 	AIEngine AIEngineConfig
+	GitHub   GitHubConfig
+}
+
+type GitHubConfig struct {
+	WebhookSecret    string
+	Token            string
+	LabelSeverityMap string // JSON: {"bug":"high","security":"critical","enhancement":"low"}
 }
 
 type ServerConfig struct {
@@ -43,6 +50,11 @@ func Load() (*Config, error) {
 		},
 		AIEngine: AIEngineConfig{
 			URL: getEnv("AI_ENGINE_URL", "http://localhost:8083"),
+		},
+		GitHub: GitHubConfig{
+			WebhookSecret:    getEnv("GITHUB_WEBHOOK_SECRET", ""),
+			Token:            getEnv("GITHUB_TOKEN", ""),
+			LabelSeverityMap: getEnv("GITHUB_LABEL_SEVERITY_MAP", `{"bug":"high","security":"critical","enhancement":"low"}`),
 		},
 	}
 	return cfg, nil

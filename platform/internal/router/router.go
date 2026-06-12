@@ -8,6 +8,7 @@ import (
 	"github.com/hydra/sentinel-service/internal/handler"
 	"github.com/hydra/sentinel-service/internal/autofix"
 	"github.com/hydra/sentinel-service/internal/middleware"
+	"github.com/hydra/sentinel-service/internal/model"
 	"github.com/hydra/sentinel-service/internal/triage"
 )
 
@@ -23,7 +24,12 @@ func Setup(cfg *config.Config, db *gorm.DB) *gin.Engine {
 
 	triageClient := triage.NewClient(cfg.AIEngine.URL)
 	ingestHandler := handler.NewIngestHandler(db, triageClient)
-	af := autofix.NewPipeline(db); issueHandler := handler.NewIssueHandler(db, af)
+	ghWebhookHandler := handler.NewGitHubWebhookHandler(db, cfg.GitHub)
+	af := autofix.NewPipeline(db)
+	af.OnFixComplete = func(issue model.Issue) {
+		ghWebhookHandler.PostFixComment(issue)
+	}
+	issueHandler := handler.NewIssueHandler(db, af)
 	serviceHandler := handler.NewServiceHandler(db)
 	statsHandler := handler.NewStatsHandler(db)
 	safetyHandler := handler.NewSafetyHandler(db)
@@ -69,6 +75,11 @@ func Setup(cfg *config.Config, db *gorm.DB) *gin.Engine {
 			settings.GET("", settingHandler.GetSettings)
 			settings.POST("", settingHandler.UpdateSetting)
 		}
+		}
+
+		webhooks := v1.Group("/webhooks")
+		{
+			webhooks.POST("/github", ghWebhookHandler.HandleGitHubWebhook)
 		}
 	}
 

@@ -131,16 +131,64 @@ export default function IssueDetail() {
       <div style={{ padding: '24px 28px', maxWidth: 960 }}>
         <a href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--accent)', fontSize: 13, textDecoration: 'none', fontFamily: 'var(--font-mono)', marginBottom: 20 }}>← 返回 Issue 列表</a>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
           <span style={{ padding: '4px 12px', borderRadius: 4, fontSize: 13, fontWeight: 600, background: `${sev}22`, color: sev, fontFamily: 'var(--font-mono)' }}>{issue.severity.toUpperCase()}</span>
           <span style={{ color: 'var(--text-muted)', fontSize: 13, fontFamily: 'var(--font-mono)' }}>{issue.service_name} · {issue.category}</span>
           {issue.deep_diagnosis && <span style={{ padding: '4px 10px', borderRadius: 4, fontSize: 12, background: 'rgba(59,130,246,0.15)', color: 'var(--info)', fontFamily: 'var(--font-mono)' }}>精诊完成</span>}
+          <button onClick={() => {
+            window.location.href = 'warp://action/new_tab';
+          }} style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6,
+            padding: '4px 12px', borderRadius: 4, fontSize: 12,
+            background: 'linear-gradient(135deg, #6C5CE7, #A855F7)',
+            color: '#fff', border: 'none',
+            fontFamily: 'var(--font-mono)', fontWeight: 500,
+            cursor: 'pointer',
+          }} title="在 Warp 终端中打开">
+            ⚡ Warp
+          </button>
         </div>
 
         <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 28, color: 'var(--text-primary)' }}>{issue.title}</h1>
 
+        {/* Description — always shows for GitHub issues */}
+        {issue.description && (
+          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 18, marginBottom: 16 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>问题描述</div>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{issue.description}</div>
+          </div>
+        )}
+
+        {/* Source info — for GitHub issues */}
+        {issue.source === 'github_issue' && (
+          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--info)', borderRadius: 'var(--radius)', padding: 18, marginBottom: 16 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10, color: 'var(--info)', fontFamily: 'var(--font-mono)' }}>GitHub Issue</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              {issue.external_url && (
+                <div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>链接</div>
+                  <a href={issue.external_url} target="_blank" style={{ fontSize: 13, color: 'var(--info)', fontFamily: 'var(--font-mono)' }}>查看 GitHub →</a>
+                </div>
+              )}
+              {(() => {
+                try {
+                  const m = typeof issue.source_meta === 'string' ? JSON.parse(issue.source_meta) : issue.source_meta;
+                  if (!m) return null;
+                  return (
+                    <>
+                      {m.github_user && <div><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>报告人</div><div style={{ fontSize: 13, color: 'var(--text-primary)' }}>@{m.github_user}</div></div>}
+                      {m.issue_number && <div><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Issue 编号</div><div style={{ fontSize: 13, color: 'var(--text-primary)' }}>#{m.issue_number}</div></div>}
+                      {m.labels && m.labels.length > 0 && <div><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Labels</div><div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 2 }}>{m.labels.map((l: string) => <span key={l} style={{ padding: '1px 8px', borderRadius: 10, background: 'var(--bg-hover)', fontSize: 11, color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>{l}</span>)}</div></div>}
+                    </>
+                  );
+                } catch { return null; }
+              })()}
+            </div>
+          </div>
+        )}
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12, marginBottom: 24 }}>
-          {[['服务', issue.service_name], ['分类', issue.category], ['严重性', issue.severity], ['状态', issue.status],
+          {[['服务', issue.service_name], ['来源', issue.source === 'github_issue' ? 'GitHub Issue' : '日志采集'], ['分类', issue.category], ['严重性', issue.severity], ['状态', issue.status],
             ['AI 分类', issue.ai_category || '-'], ['AI 严重性', issue.ai_severity || '-'],
             ['可自动修复', issue.ai_auto_fixable || '-'], ['AI 置信度', `${issue.ai_confidence}%`],
             ['首次发现', new Date(issue.first_seen_at).toLocaleString('zh-CN')], ['审批状态', issue.review_status],

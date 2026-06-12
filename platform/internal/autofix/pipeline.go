@@ -19,7 +19,8 @@ import (
 )
 
 type Pipeline struct {
-	db *gorm.DB
+	db            *gorm.DB
+	OnFixComplete func(issue model.Issue)
 }
 
 type FixLog struct {
@@ -165,6 +166,14 @@ func (p *Pipeline) Run(issue model.Issue, svc model.Service) {
 	p.saveLog(issue.ID, fixLog)
 	p.cleanup(repoPath, worktreePath, branchName)
 	log.Printf("[autofix] completed: %s", strings.TrimSpace(prOut.String()))
+
+	// Two-way sync: post comment back to GitHub issue if applicable
+	if p.OnFixComplete != nil {
+		var updatedIssue model.Issue
+		if err := p.db.First(&updatedIssue, "id = ?", issue.ID).Error; err == nil {
+			go p.OnFixComplete(updatedIssue)
+		}
+	}
 }
 
 func (p *Pipeline) runCmd(label string, dir string, name string, args ...string) FixStep {

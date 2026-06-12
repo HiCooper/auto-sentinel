@@ -7,6 +7,11 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8082';
 export default function ServicesPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [editing, setEditing] = useState<Service | null>(null);
+  const [editDisplayName, setEditDisplayName] = useState('');
+  const [editRepoURL, setEditRepoURL] = useState('');
+  const [editGitHubRepo, setEditGitHubRepo] = useState('');
+  const [editRepoBranch, setEditRepoBranch] = useState('');
+  const [editOwnerTeam, setEditOwnerTeam] = useState('');
   const [repoPath, setRepoPath] = useState('');
   const [docsPath, setDocsPath] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -19,6 +24,11 @@ export default function ServicesPage() {
 
   const openEdit = (svc: Service) => {
     setEditing(svc);
+    setEditDisplayName(svc.display_name || '');
+    setEditRepoURL(svc.repo_url || '');
+    setEditGitHubRepo(svc.github_repo || '');
+    setEditRepoBranch(svc.repo_branch || '');
+    setEditOwnerTeam(svc.owner_team || '');
     setRepoPath(svc.repo_local_path || '');
     setDocsPath(svc.docs_path || '');
   };
@@ -27,7 +37,15 @@ export default function ServicesPage() {
     if (!editing) return;
     await fetch(`${BASE_URL}/api/v1/services/${editing.name}/config`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ repo_local_path: repoPath, docs_path: docsPath }),
+      body: JSON.stringify({
+        display_name: editDisplayName,
+        repo_url: editRepoURL,
+        github_repo: editGitHubRepo,
+        repo_branch: editRepoBranch,
+        owner_team: editOwnerTeam,
+        repo_local_path: repoPath,
+        docs_path: docsPath,
+      }),
     });
     setEditing(null);
     fetchServices().then(setServices);
@@ -100,20 +118,49 @@ export default function ServicesPage() {
                 </div>
                 <button onClick={() => openEdit(svc)} style={{ padding: '5px 14px', background: editing?.id === svc.id ? 'var(--accent)' : 'var(--bg-hover)', color: editing?.id === svc.id ? '#000' : 'var(--text-primary)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', cursor: 'pointer', fontSize: 12, fontFamily: 'var(--font-sans)', transition: 'var(--transition)' }}>配置</button>
               </div>
-              <div style={{ display: 'flex', gap: 24, fontSize: 12, color: 'var(--text-muted)' }}>
+              <div style={{ display: 'flex', gap: 24, fontSize: 12, color: 'var(--text-muted)', flexWrap: 'wrap' }}>
                 <span>Repo: {svc.repo_url || '-'}</span>
+                <span>GitHub: {svc.github_repo || '-'}</span>
+                <span>Branch: {svc.repo_branch || 'main'}</span>
                 <span style={{ color: svc.repo_local_path ? 'var(--accent)' : 'var(--text-muted)' }}>本地路径: {svc.repo_local_path || '未配置'}</span>
                 <span style={{ color: svc.docs_path ? 'var(--accent)' : 'var(--text-muted)' }}>文档: {svc.docs_path || '未配置'}</span>
               </div>
               {editing?.id === svc.id && (
                 <div style={{ marginTop: 16, padding: '16px', background: 'var(--bg-primary)', borderRadius: 'var(--radius)', display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>本地仓库路径 — Claude Code 精诊读源码</label>
-                    <input value={repoPath} onChange={e => setRepoPath(e.target.value)} placeholder="/path/to/repo" style={inputStyle} />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>显示名称</label>
+                      <input value={editDisplayName} onChange={e => setEditDisplayName(e.target.value)} placeholder="显示名称" style={inputStyle} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>团队</label>
+                      <input value={editOwnerTeam} onChange={e => setEditOwnerTeam(e.target.value)} placeholder="负责团队" style={inputStyle} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>Git 仓库 URL</label>
+                      <input value={editRepoURL} onChange={e => setEditRepoURL(e.target.value)} placeholder="https://github.com/owner/repo" style={inputStyle} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>GitHub Repo (owner/repo)</label>
+                      <input value={editGitHubRepo} onChange={e => setEditGitHubRepo(e.target.value)} placeholder="owner/repo" style={inputStyle} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>默认分支</label>
+                      <input value={editRepoBranch} onChange={e => setEditRepoBranch(e.target.value)} placeholder="main" style={inputStyle} />
+                    </div>
                   </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>文档路径 — 业务知识库</label>
-                    <input value={docsPath} onChange={e => setDocsPath(e.target.value)} placeholder="docs-site/dev/wall/" style={inputStyle} />
+                  <div style={{ borderTop: '1px solid var(--border)', marginTop: 4, paddingTop: 12 }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>Claude Code 路径配置</div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                      <div>
+                        <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>本地仓库路径</label>
+                        <input value={repoPath} onChange={e => setRepoPath(e.target.value)} placeholder="/path/to/repo" style={inputStyle} />
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>文档路径</label>
+                        <input value={docsPath} onChange={e => setDocsPath(e.target.value)} placeholder="docs-site/dev/wall/" style={inputStyle} />
+                      </div>
+                    </div>
                   </div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <button onClick={saveConfig} style={{ padding: '6px 20px', background: 'var(--accent)', color: '#000', border: 'none', borderRadius: 'var(--radius)', cursor: 'pointer', fontSize: 13, fontWeight: 500, fontFamily: 'var(--font-sans)' }}>保存</button>

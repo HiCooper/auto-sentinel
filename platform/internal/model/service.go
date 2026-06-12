@@ -13,6 +13,7 @@ type Service struct {
 	Name        string         `gorm:"uniqueIndex;not null" json:"name"`
 	DisplayName string         `json:"display_name"`
 	RepoURL     string         `json:"repo_url"`
+	GitHubRepo  string         `json:"github_repo"`
 	RepoBranch  string         `gorm:"default:main" json:"repo_branch"`
 	OwnerTeam   string         `json:"owner_team"`
 	Status      string         `gorm:"default:active" json:"status"`

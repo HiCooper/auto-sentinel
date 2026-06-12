@@ -1,0 +1,42 @@
+version: 1
+project: auto-sentinel
+acceptance:
+  specs: ["ai-engine/tests/**/*.py", "platform/tests/**/*.go", "dashboard/tests/**/*.ts"]
+  mode: all
+quality:
+  go_lint:
+    check: "cd platform && golangci-lint run ./..."
+    mode: all; auto_fix: true
+  go_test:
+    check: "cd platform && go test ./... -coverprofile=coverage.out && go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//' | xargs -I{} sh -c 'test {} -ge 70'"
+    mode: all; auto_fix: true
+  py_lint:
+    check: "cd ai-engine && ruff check ."
+    mode: all; auto_fix: true
+  py_test:
+    check: "cd ai-engine && pytest --cov=. --cov-fail-under=75"
+    mode: all; auto_fix: true
+  ts_types:
+    check: "cd dashboard && npx tsc --noEmit"
+    mode: all; auto_fix: true
+  ts_lint:
+    check: "cd dashboard && npx eslint src/ --max-warnings 0"
+    mode: all; auto_fix: true
+  security:
+    check: "cd dashboard && npx audit-ci --high"
+    mode: all; auto_fix: false
+architecture:
+  constraints_file: ".claude/constraints.yaml"
+  mode: all
+escalation:
+  max_iterations_without_progress: 5
+  max_token_budget: null
+  decisions_needing_human:
+    - new_dependency
+    - new_alert_rule
+    - auto_remediation_action
+    - infrastructure_change
+    - breaking_api_change
+  ambiguous_requirements:
+    strategy: "propose_options"
+    max_options: 3

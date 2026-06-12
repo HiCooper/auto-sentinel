@@ -5,6 +5,7 @@ export interface Service {
   name: string;
   display_name: string;
   repo_url: string;
+  github_repo: string;
   repo_branch: string;
   owner_team: string;
   status: string;
@@ -32,8 +33,13 @@ export interface Issue {
   fix_log: any;
   fix_type: string;
   fix_pr_url: string;
+  fix_branch: string;
   fix_status: string;
   review_status: string;
+  source: string;
+  external_id: string;
+  external_url: string;
+  source_meta: any;
   first_seen_at: string;
   last_seen_at: string;
   created_at: string;

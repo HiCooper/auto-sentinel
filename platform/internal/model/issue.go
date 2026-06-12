@@ -35,6 +35,11 @@ type Issue struct {
 	FixLog        datatypes.JSON `json:"fix_log"`
 	DeepDiagnosis   datatypes.JSON `json:"deep_diagnosis"`
 
+	Source      string         `gorm:"default:ingest;index" json:"source"`
+	ExternalID  string         `gorm:"index" json:"external_id"`
+	ExternalURL string         `json:"external_url"`
+	SourceMeta  datatypes.JSON `json:"source_meta"`
+
 	ReviewStatus string     `gorm:"default:pending" json:"review_status"`
 	ReviewedBy   string     `json:"reviewed_by"`
 	ReviewedAt   *time.Time `json:"reviewed_at"`

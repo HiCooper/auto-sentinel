@@ -39,6 +39,7 @@ type CreateServiceReq struct {
 	Name        string `json:"name" binding:"required"`
 	DisplayName string `json:"display_name"`
 	RepoURL     string `json:"repo_url"`
+	GitHubRepo  string `json:"github_repo"`
 	OwnerTeam   string `json:"owner_team"`
 }
 
@@ -53,6 +54,7 @@ func (h *ServiceHandler) CreateService(c *gin.Context) {
 		Name:        req.Name,
 		DisplayName: req.DisplayName,
 		RepoURL:     req.RepoURL,
+		GitHubRepo:  req.GitHubRepo,
 		OwnerTeam:   req.OwnerTeam,
 	}
 	if err := h.db.Create(&svc).Error; err != nil {
@@ -65,6 +67,11 @@ func (h *ServiceHandler) CreateService(c *gin.Context) {
 type UpdateServiceConfigReq struct {
 	RepoLocalPath string `json:"repo_local_path"`
 	DocsPath      string `json:"docs_path"`
+	RepoURL       string `json:"repo_url"`
+	GitHubRepo    string `json:"github_repo"`
+	RepoBranch    string `json:"repo_branch"`
+	OwnerTeam     string `json:"owner_team"`
+	DisplayName   string `json:"display_name"`
 }
 
 func (h *ServiceHandler) UpdateServiceConfig(c *gin.Context) {
@@ -83,6 +90,11 @@ func (h *ServiceHandler) UpdateServiceConfig(c *gin.Context) {
 
 	svc.RepoLocalPath = req.RepoLocalPath
 	svc.DocsPath = req.DocsPath
+	if req.RepoURL != "" { svc.RepoURL = req.RepoURL }
+	if req.GitHubRepo != "" { svc.GitHubRepo = req.GitHubRepo }
+	if req.RepoBranch != "" { svc.RepoBranch = req.RepoBranch }
+	if req.OwnerTeam != "" { svc.OwnerTeam = req.OwnerTeam }
+	if req.DisplayName != "" { svc.DisplayName = req.DisplayName }
 	if err := h.db.Save(&svc).Error; err != nil {
 		response.Error(c, http.StatusInternalServerError, errors.InternalError, "Failed to save service")
 		return
