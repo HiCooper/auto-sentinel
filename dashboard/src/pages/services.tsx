@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Layout from '../components/Layout';
 import { Service, fetchServices } from '../lib/api';
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8082';
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9082';
 
 export default function ServicesPage() {
   const [services, setServices] = useState<Service[]>([]);
@@ -19,6 +19,9 @@ export default function ServicesPage() {
   const [newDisplay, setNewDisplay] = useState('');
   const [newRepo, setNewRepo] = useState('');
   const [newTeam, setNewTeam] = useState('');
+  // 日志采集
+  const [logEnabled, setLogEnabled] = useState(false);
+  const [logFiles, setLogFiles] = useState('');
 
   useEffect(() => { fetchServices().then(setServices); }, []);
 
@@ -31,10 +34,18 @@ export default function ServicesPage() {
     setEditOwnerTeam(svc.owner_team || '');
     setRepoPath(svc.repo_local_path || '');
     setDocsPath(svc.docs_path || '');
+    // 从 config_json 解析日志采集配置
+    const cfg = (svc as any).config_json;
+    setLogEnabled(cfg?.enabled ?? false);
+    setLogFiles(cfg?.log_files?.join('\n') ?? '');
   };
 
   const saveConfig = async () => {
     if (!editing) return;
+    const logFileList = logFiles
+      .split('\n')
+      .map(s => s.trim())
+      .filter(s => s !== '');
     await fetch(`${BASE_URL}/api/v1/services/${editing.name}/config`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -45,6 +56,10 @@ export default function ServicesPage() {
         owner_team: editOwnerTeam,
         repo_local_path: repoPath,
         docs_path: docsPath,
+        config_json: {
+          enabled: logEnabled,
+          log_files: logFileList,
+        },
       }),
     });
     setEditing(null);
@@ -161,6 +176,30 @@ export default function ServicesPage() {
                         <input value={docsPath} onChange={e => setDocsPath(e.target.value)} placeholder="docs-site/dev/wall/" style={inputStyle} />
                       </div>
                     </div>
+                  </div>
+                  <div style={{ borderTop: '1px solid var(--accent)', marginTop: 4, paddingTop: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <div>
+                        <span style={{ fontSize: 12, color: '#f59e0b', fontWeight: 600 }}>⚡ 日志采集</span>
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 8 }}>Sentinel Plugin 拉取此配置</span>
+                      </div>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{logEnabled ? '已启用' : '已禁用'}</span>
+                        <input type="checkbox" checked={logEnabled} onChange={e => setLogEnabled(e.target.checked)}
+                          style={{ width: 16, height: 16, cursor: 'pointer', accentColor: 'var(--accent)' }} />
+                      </label>
+                    </div>
+                    {logEnabled && (
+                      <div>
+                        <label style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>
+                          日志文件路径（一行一个，相对路径基于 SENTINEL_LOG_BASE_PATH）
+                        </label>
+                        <textarea value={logFiles} onChange={e => setLogFiles(e.target.value)}
+                          placeholder={"logs/common_error.log\nlogs/app.log"}
+                          rows={3}
+                          style={{ ...inputStyle, fontFamily: 'var(--font-mono)', resize: 'vertical' }} />
+                      </div>
+                    )}
                   </div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <button onClick={saveConfig} style={{ padding: '6px 20px', background: 'var(--accent)', color: '#000', border: 'none', borderRadius: 'var(--radius)', cursor: 'pointer', fontSize: 13, fontWeight: 500, fontFamily: 'var(--font-sans)' }}>保存</button>

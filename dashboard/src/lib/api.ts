@@ -1,4 +1,4 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8082';
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9082';
 
 export interface Service {
   id: string;
@@ -11,6 +11,10 @@ export interface Service {
   status: string;
   repo_local_path: string;
   docs_path: string;
+  config_json?: {
+    enabled?: boolean;
+    log_files?: string[];
+  };
 }
 
 export interface Issue {

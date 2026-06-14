@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 
 	"github.com/hydra/sentinel-service/internal/model"
@@ -65,13 +67,14 @@ func (h *ServiceHandler) CreateService(c *gin.Context) {
 }
 
 type UpdateServiceConfigReq struct {
-	RepoLocalPath string `json:"repo_local_path"`
-	DocsPath      string `json:"docs_path"`
-	RepoURL       string `json:"repo_url"`
-	GitHubRepo    string `json:"github_repo"`
-	RepoBranch    string `json:"repo_branch"`
-	OwnerTeam     string `json:"owner_team"`
-	DisplayName   string `json:"display_name"`
+	RepoLocalPath string                 `json:"repo_local_path"`
+	DocsPath      string                 `json:"docs_path"`
+	RepoURL       string                 `json:"repo_url"`
+	GitHubRepo    string                 `json:"github_repo"`
+	RepoBranch    string                 `json:"repo_branch"`
+	OwnerTeam     string                 `json:"owner_team"`
+	DisplayName   string                 `json:"display_name"`
+	ConfigJSON    map[string]interface{} `json:"config_json"`
 }
 
 func (h *ServiceHandler) UpdateServiceConfig(c *gin.Context) {
@@ -95,6 +98,10 @@ func (h *ServiceHandler) UpdateServiceConfig(c *gin.Context) {
 	if req.RepoBranch != "" { svc.RepoBranch = req.RepoBranch }
 	if req.OwnerTeam != "" { svc.OwnerTeam = req.OwnerTeam }
 	if req.DisplayName != "" { svc.DisplayName = req.DisplayName }
+	if req.ConfigJSON != nil {
+		b, _ := json.Marshal(req.ConfigJSON)
+		svc.ConfigJSON = datatypes.JSON(b)
+	}
 	if err := h.db.Save(&svc).Error; err != nil {
 		response.Error(c, http.StatusInternalServerError, errors.InternalError, "Failed to save service")
 		return

@@ -4,15 +4,39 @@
 
 ## 接入前提
 
-- 服务支持**结构化日志**（JSON 格式输出到 stdout）
+- 服务有**文件日志输出**（任何格式均可，推荐 logback / JSON）
 - 服务有 GitHub 仓库
 - 了解服务的核心模块和安全边界
 
-## Step 1: 统一日志格式
+## Step 1: 配置错误日志
 
-首先确保服务输出结构化 JSON 日志。
+确保服务的错误日志输出到文件。无需特定格式，**任何格式均可**。
 
-### Go 服务 (Gin)
+### Java 服务 (Logback) — 推荐
+
+```xml
+<!-- logback-spring.xml -->
+<appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <file>logs/common_error.log</file>
+    <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+        <level>ERROR</level>
+    </filter>
+    <encoder>
+        <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+    </encoder>
+    <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+        <fileNamePattern>logs/common_error.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+        <maxFileSize>50MB</maxFileSize>
+        <maxHistory>30</maxHistory>
+    </rollingPolicy>
+</appender>
+
+<root level="INFO">
+    <appender-ref ref="ERROR_FILE"/>
+</root>
+```
+
+### Go 服务 (JSON)
 
 ```go
 // middleware/logger.go
@@ -24,8 +48,6 @@ func LoggerMiddleware() gin.HandlerFunc {
             "method":     params.Method,
             "path":       params.Path,
             "status":     params.StatusCode,
-            "latency_ms": params.Latency.Milliseconds(),
-            "client_ip":  params.ClientIP(),
         }
         b, _ := json.Marshal(log)
         return string(b) + "\n"
@@ -33,145 +55,93 @@ func LoggerMiddleware() gin.HandlerFunc {
 }
 ```
 
-关键要求：
-- **`level` 字段**：区分 `debug`/`info`/`warn`/`error`/`fatal`
-- **`error_code` 字段**：业务错误码，用于签名计算
-- **`stack` 字段**：错误堆栈 (panic recovery 时)
-- **`trace_id` 字段**：分布式追踪 ID
+## Step 2: 在 Dashboard 注册服务
 
-## Step 2: 创建 sentinel.yaml
+登录 Sentinel Dashboard → 服务配置 → 添加服务，或通过 API:
 
-在服务根目录创建 `sentinel.yaml`：
-
-```yaml
-service:
-  name: hydra-pay
-  display_name: "Hydra 支付网关"
-  language: go
-  repo:
-    url: "https://github.com/hydra-pay/hydra-pay"
-    default_branch: main
-  owner:
-    team: "payment-team"
-    slack_channel: "#pay-alerts"
-
-log_config:
-  format: json
-  level_field: level
-  message_field: message
-  error_code_field: error_code
-  stack_field: stack
-  trace_field: trace_id
-
-safety:
-  extra_blacklist_paths:
-    - "internal/service/payment_service.go"
-    - "internal/service/order_sync.go"
-    - "internal/channel/**"
-
-fix_pipeline:
-  test_command: "go test ./..."
-  build_command: "go build ./cmd/server"
-  lint_command: "golangci-lint run"
+```bash
+curl -X POST http://sentinel:9082/api/v1/services \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "name": "hydra-pay",
+    "display_name": "Hydra 支付网关",
+    "owner_team": "payment-team"
+  }'
 ```
 
-完整配置项参考 → [sentinel.yaml 参考](/dev/sentinel-yaml-reference)
+然后配置日志采集：
 
-## Step 3: 部署 Sidecar
-
-### Kubernetes 环境
-
-在 Pod 中添加 sidecar 容器：
-
-```yaml
-apiVersion: v1
-kind: Pod
-spec:
-  containers:
-    - name: hydra-pay
-      image: hydra-pay:latest
-    - name: sentinel-sidecar
-      image: sentinel-sidecar:latest
-      env:
-        - name: SENTINEL_SERVICE_NAME
-          value: hydra-pay
-        - name: SENTINEL_CONFIG_PATH
-          value: /etc/sentinel/sentinel.yaml
-        - name: SENTINEL_BROKER_URL
-          value: redis://sentinel-redis:6379
-      volumeMounts:
-        - name: sentinel-config
-          mountPath: /etc/sentinel
-        - name: shared-logs
-          mountPath: /var/log/app
-  volumes:
-    - name: sentinel-config
-      configMap:
-        name: sentinel-hydra-pay
-    - name: shared-logs
-      emptyDir: {}
+```bash
+curl -X PUT http://sentinel:9082/api/v1/services/hydra-pay/config \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "config_json": {
+      "enabled": true,
+      "log_files": ["logs/common_error.log"]
+    }
+  }'
 ```
 
-### Docker Compose 环境
+> 也可以在 Dashboard → 服务配置 → 点击「配置」→ 展开「⚡ 日志采集」区域，可视化配置。
 
-```yaml
-services:
-  hydra-pay:
-    image: hydra-pay:latest
-    volumes:
-      - shared-logs:/var/log/app
+## Step 3: 部署日志采集插件
 
-  sentinel-sidecar:
-    image: sentinel-sidecar:latest
-    environment:
-      - SENTINEL_SERVICE_NAME=hydra-pay
-      - SENTINEL_CONFIG_PATH=/etc/sentinel/sentinel.yaml
-    volumes:
-      - ./sentinel.yaml:/etc/sentinel/sentinel.yaml
-      - shared-logs:/var/log/app
-    depends_on:
-      - hydra-pay
+在业务服务器上部署 Sentinel Plugin：
 
-volumes:
-  shared-logs:
+```bash
+# 1. 复制插件
+cp -r auto-sentinel/plugin /opt/sentinel-plugin
+
+# 2. 配置
+cat > /opt/sentinel-plugin/.env << 'EOF'
+SENTINEL_URL=http://sentinel:9082
+SENTINEL_AUTH_TOKEN=sentinel-plugin-secret
+SENTINEL_SERVICE_NAME=hydra-pay
+SENTINEL_LOG_BASE_PATH=/opt/hydra-pay
+EOF
+
+# 3. 启动
+cd /opt/sentinel-plugin && bash start.sh
 ```
+
+插件启动后会在 10 秒内从 Sentinel 拉取配置，并开始监听 `logs/common_error.log`。
+
+> 详细部署说明 → [日志采集插件部署](/guide/plugin)
 
 ## 验证接入
 
-部署后，可以通过以下方式验证侧车是否正常工作：
-
-### 1. 检查 Sidecar 健康状态
+### 1. 检查插件状态
 
 ```bash
-curl http://localhost:9090/health
-# {"status": "ok", "service": "hydra-pay", "broker": "connected"}
+tail -f /opt/sentinel-plugin/sentinel-plugin.log
+# Watching: /opt/hydra-pay/logs/common_error.log
 ```
 
 ### 2. 触发测试错误
 
 ```bash
-curl -X POST http://hydra-pay:8081/api/v1/test/error
+# 往日志文件写入一条 ERROR
+echo "2026-06-14 10:00:00.000 [main] ERROR com.example.Test - Test error" >> /opt/hydra-pay/logs/common_error.log
 ```
 
 ### 3. 在 Dashboard 查看
 
-登录星河哨兵 Dashboard → Issue 看板，应能看到对应的错误记录。
+登录 Dashboard → Issue 看板，等待最多 5 秒即可看到对应的错误记录。
 
 ## 接入检查清单
 
 | 检查项 | 状态 |
 |--------|------|
-| 日志格式为结构化 JSON | ☐ |
-| 包含 level/message/error_code/stack/trace_id 字段 | ☐ |
-| error 和 fatal 级别日志有完整堆栈 | ☐ |
-| sentinel.yaml 配置完整且格式正确 | ☐ |
-| 安全黑名单覆盖核心业务路径 | ☐ |
-| Sidecar 容器已部署且健康检查通过 | ☐ |
+| 错误日志已输出到文件 | ☐ |
+| Sentinel 服务端已配置 `PLUGIN_AUTH_TOKEN` | ☐ |
+| 服务已在 Dashboard 注册并启用日志采集 | ☐ |
+| 插件已部署且日志显示 `Watching: ...` | ☐ |
+| 写入测试错误后插件日志出现 `Sent N lines` | ☐ |
 | Dashboard 能收到测试错误 | ☐ |
 | 通知 webhook 配置正确 | ☐ |
 
 ## 后续步骤
 
 - 接入后观察 1 周，确认 AI 分类准确率
-- 根据实际错误模式调整 `error_rules.ignore_patterns`
-- Phase 3 阶段开启自动修复功能
+- 根据实际错误模式调整安全规则 → [安全规则](/guide/safety-rules)
+- Phase 3 阶段开启自动修复功能 → [自动修复工作流](/dev/auto-fix-workflow)

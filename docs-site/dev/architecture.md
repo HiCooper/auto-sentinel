@@ -9,60 +9,70 @@
 │                    星河哨兵 (Sentinel) 平台层                      │
 │                                                                  │
 │  ┌──────────────┐   ┌──────────────┐   ┌────────────────────┐   │
-│  │ Log Ingest   │   │ AI Triage    │   │ Auto Fix Pipeline  │   │
-│  │ Pipeline     │──▶│ Engine       │──▶│                    │   │
-│  │ (Go)         │   │ (Python)     │   │ (Python + Shell)   │   │
-│  └──────────────┘   └──────────────┘   └────────────────────┘   │
+│  │ Ingest API   │   │ AI Triage    │   │ Auto Fix Pipeline  │   │
+│  │ POST /ingest │──▶│ Engine       │──▶│ (Claude Code CLI)  │   │
+│  │ (Go + Gin)   │   │ (Python)     │   │                    │   │
+│  └──────┬───────┘   └──────────────┘   └────────────────────┘   │
 │         │                   │                     │              │
 │         ▼                   ▼                     ▼              │
 │  ┌────────────────────────────────────────────────────────────┐  │
-│  │                    共享存储层                                │  │
-│  │  PostgreSQL (issues/signatures/config)                      │  │
-│  │  ClickHouse (原始错误冷存储)  │  Redis (队列/缓存)           │  │
+│  │                       存储层                                │  │
+│  │  PostgreSQL (issues/signatures/services/config)             │  │
 │  └────────────────────────────────────────────────────────────┘  │
+│         ▲                                                        │
 │         │                                                        │
-│         ▼                                                        │
-│  ┌────────────────────────────────────────────────────────────┐  │
-│  │              消息队列 (Redis Streams → Kafka)                │  │
-│  │  sentinel.errors  │  sentinel.issues  │  sentinel.fix       │  │
-│  └────────────────────────────────────────────────────────────┘  │
+│  ┌──────┴──────────┐    ┌─────────────────────────────────────┐ │
+│  │ Plugin Config   │    │  Management Dashboard (Next.js)      │ │
+│  │ GET /plugins/   │    │  · Issue 看板 · 服务配置              │ │
+│  │   config        │    │  · 日志采集开关 · 统计面板            │ │
+│  └──────┬──────────┘    └─────────────────────────────────────┘ │
+└─────────┼───────────────────────────────────────────────────────┘
+          │                             ▲
+   10s 轮询│ (Bearer Token)              │ 原始日志上报
+          │                             │ POST /ingest/errors
+┌─────────┴─────────────────────────────┴─────────────────────────┐
+│                    业务服务器 (Host)                              │
 │                                                                  │
-│  ┌────────────────────────────────────────────────────────────┐  │
-│  │              Management Dashboard (Next.js)                  │  │
-│  └────────────────────────────────────────────────────────────┘  │
+│  ┌──────────────────────┐       ┌──────────────────────┐        │
+│  │  Sentinel Plugin     │       │  Sentinel Plugin     │        │
+│  │  (tracker-admin)     │       │  (hydra-pay)         │        │
+│  │  · tail error.log    │       │  · tail error.log    │        │
+│  │  · tail app.log      │       │  · tail app.log      │        │
+│  │  · 批量上报           │       │  · 批量上报           │        │
+│  │  · 缓存降级           │       │  · 缓存降级           │        │
+│  └──────────────────────┘       └──────────────────────┘        │
 └──────────────────────────────────────────────────────────────────┘
-          ▲                                   ▲
-          │ (错误推送)                         │ (配置拉取)
-          │                                   │
-┌─────────┴────────────┐       ┌─────────────┴───────────┐
-│  sentinel-sidecar    │       │  sentinel-sidecar        │
-│  (hydra-pay)         │       │  (hydra-wall)            │
-│  · 日志 tail         │       │  · 日志 tail             │
-│  · 错误富化          │       │  · 错误富化              │
-│  · 签名计算          │       │  · 签名计算              │
-│  · sentinel.yaml     │       │  · sentinel.yaml         │
-└──────────────────────┘       └──────────────────────────┘
 ```
 
 ## 核心组件
 
-### sentinel-sidecar (Go)
+### Sentinel Plugin (Python) — 日志采集
 
-每个业务服务的"传感器"，零侵入采集错误日志。
+独立运行的轻量级日志采集代理，**零侵入**采集业务服务的错误日志。
 
-**运行方式**：Kubernetes Pod Sidecar 容器 / Docker Compose companion service。
+**运行方式**：独立进程（无需 Sidecar 容器），一个插件实例对应一个业务服务。
 
 **核心职责**：
 
 | 模块 | 职责 |
 |------|------|
-| LogTailer | tail 容器 stdout，正则匹配 `level=error`/`level=fatal` |
-| ErrorNormalizer | 提取 service/error_code/trace_id/stack/message |
-| SignatureComputer | 按规则计算 SHA256 签名 |
-| Enricher | 读取 sentinel.yaml，注入服务 metadata |
-| Publisher | 推送到消息队列 |
+| ConfigPoller | 每 10s 从 Sentinel 拉取服务配置（日志文件列表、启用状态） |
+| FileWatcher | 以 `tail -f` 方式监听目标日志文件，支持日志轮转 |
+| BatchSender | 5s / 10 条批量上报原始日志行到 Ingest API |
+| AuthMiddleware | Bearer Token 鉴权，Token 由服务端统一管理 |
+| CacheStore | 本地磁盘缓存配置，Sentinel 不可达时降级运行 |
 
-**资源消耗**：内存 < 50MB，CPU < 0.1 core。
+**核心设计**：
+- **无端口**：只发起出站 HTTP 请求，不暴露端口
+- **配置驱动**：通过 Dashboard 管理，插件自动同步，增删文件无需重启
+- **多实例**：同一服务器可启动多个实例，监控不同服务
+- **容错**：网络故障不影响采集（缓存降级），上报失败自动丢弃
+
+**资源消耗**：内存 < 20MB，CPU < 0.05 core。
+
+### sentinel-sidecar (Go) — 已废弃
+
+早期版本的"传感器"，通过容器 sidecar 模式部署，依赖结构化 JSON 日志和 Redis 消息队列。已被 Sentinel Plugin 替代，保留文档僅供参考。
 
 ### Log Ingest Pipeline (Go)
 

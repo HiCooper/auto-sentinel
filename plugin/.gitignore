@@ -1,0 +1,6 @@
+
+# Plugin runtime
+sentinel-plugin.log
+sentinel-plugin.pid
+.sentinel-cache-*.json
+

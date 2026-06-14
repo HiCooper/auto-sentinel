@@ -10,31 +10,31 @@ fi
 echo "=== 星河哨兵 · 本地开发启动 ==="
 
 # Clean up stale processes
-fuser -k 8082/tcp 2>/dev/null || true
-fuser -k 8083/tcp 2>/dev/null || true
-fuser -k 3000/tcp 2>/dev/null || true
+fuser -k 9082/tcp 2>/dev/null || true
+fuser -k 9083/tcp 2>/dev/null || true
+fuser -k 9001/tcp 2>/dev/null || true
 sleep 1
 
-# Database fallback: default to existing postgres container
+# Use existing postgres container on :5432
 DB_URL="${DATABASE_URL:-postgres://hydra:hydra_secret@localhost:5432/sentinel?sslmode=disable}"
 
-echo "→ Platform  :${PLATFORM_PORT:-8082}  DB=$(echo $DB_URL | cut -d@ -f2 | cut -d/ -f1)"
+echo "→ Platform  :9082  DB=$(echo $DB_URL | cut -d@ -f2 | cut -d/ -f1)"
 cd "$ROOT/platform"
-PLATFORM_PORT=${PLATFORM_PORT:-8082} DATABASE_URL="$DB_URL" go run ./cmd/server &
+PLATFORM_PORT=9082 DATABASE_URL="$DB_URL" go run ./cmd/server &
 PLATFORM_PID=$!
 
-echo "→ AI Engine :8083"
-cd "$ROOT/ai-engine" && python3 main.py &
+echo "→ AI Engine :9083"
+cd "$ROOT/ai-engine" && PORT=9083 python3 main.py &
 AI_PID=$!
 
-echo "→ Dashboard :3000"
-cd "$ROOT/dashboard" && npm run dev &
+echo "→ Dashboard :9001"
+cd "$ROOT/dashboard" && PORT=9001 npm run dev &
 DASHBOARD_PID=$!
 
 echo ""
 echo "=== 全部启动完成 ==="
-echo "Dashboard: http://localhost:3000"
-echo "Platform:  http://localhost:${PLATFORM_PORT:-8082}/health"
-echo "AI Engine: http://localhost:8083/health"
+echo "Dashboard: http://localhost:9001"
+echo "Platform:  http://localhost:9082/health"
+echo "AI Engine: http://localhost:9083/health"
 
 wait

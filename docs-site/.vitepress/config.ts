@@ -28,6 +28,7 @@ export default withMermaid(defineConfig({
           items: [
             { text: '产品概述', link: '/guide/' },
             { text: '服务接入指南', link: '/guide/getting-started' },
+            { text: '日志采集插件部署', link: '/guide/plugin' },
           ],
         },
         {

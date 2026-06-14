@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Layout from '../components/Layout';
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8082';
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9082';
 
 interface Settings {
   [key: string]: string;

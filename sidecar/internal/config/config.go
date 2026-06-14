@@ -11,7 +11,7 @@ type Config struct {
 func Load() *Config {
 	return &Config{
 		ServiceName: getEnv("SENTINEL_SERVICE_NAME", "unknown"),
-		PlatformURL: getEnv("SENTINEL_PLATFORM_URL", "http://localhost:8082"),
+		PlatformURL: getEnv("SENTINEL_PLATFORM_URL", "http://localhost:9082"),
 		LogPath:     getEnv("SENTINEL_LOG_PATH", ""),
 	}
 }

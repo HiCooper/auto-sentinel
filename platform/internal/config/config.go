@@ -6,10 +6,15 @@ import (
 )
 
 type Config struct {
-	Server   ServerConfig
-	Database DatabaseConfig
-	AIEngine AIEngineConfig
-	GitHub   GitHubConfig
+	Server       ServerConfig
+	Database     DatabaseConfig
+	AIEngine     AIEngineConfig
+	GitHub       GitHubConfig
+	Plugin       PluginConfig
+}
+
+type PluginConfig struct {
+	AuthToken string
 }
 
 type GitHubConfig struct {
@@ -38,9 +43,9 @@ type AIEngineConfig struct {
 func Load() (*Config, error) {
 	cfg := &Config{
 		Server: ServerConfig{
-			Port:        getEnv("PLATFORM_PORT", "8082"),
+			Port:        getEnv("PLATFORM_PORT", "9082"),
 			Mode:        getEnv("GIN_MODE", "debug"),
-			CORSOrigins: getEnv("CORS_ORIGINS", "http://localhost:3000"),
+			CORSOrigins: getEnv("CORS_ORIGINS", "http://localhost:9001"),
 		},
 		Database: DatabaseConfig{
 			URL:             getEnv("DATABASE_URL", "postgres://hydra:hydra_secret@localhost:5432/sentinel?sslmode=disable"),
@@ -49,12 +54,15 @@ func Load() (*Config, error) {
 			ConnMaxLifetime: getEnvInt("DB_CONN_MAX_LIFETIME", 300),
 		},
 		AIEngine: AIEngineConfig{
-			URL: getEnv("AI_ENGINE_URL", "http://localhost:8083"),
+			URL: getEnv("AI_ENGINE_URL", "http://localhost:9083"),
 		},
 		GitHub: GitHubConfig{
 			WebhookSecret:    getEnv("GITHUB_WEBHOOK_SECRET", ""),
 			Token:            getEnv("GITHUB_TOKEN", ""),
 			LabelSeverityMap: getEnv("GITHUB_LABEL_SEVERITY_MAP", `{"bug":"high","security":"critical","enhancement":"low"}`),
+		},
+		Plugin: PluginConfig{
+			AuthToken: getEnv("PLUGIN_AUTH_TOKEN", "sentinel-plugin-secret"),
 		},
 	}
 	return cfg, nil

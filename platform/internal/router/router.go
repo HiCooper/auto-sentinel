@@ -81,6 +81,13 @@ func Setup(cfg *config.Config, db *gorm.DB) *gin.Engine {
 		{
 			webhooks.POST("/github", ghWebhookHandler.HandleGitHubWebhook)
 		}
+
+		// Plugin endpoints (authenticated)
+		pluginHandler := handler.NewPluginHandler(db)
+		plugins := v1.Group("/plugins", middleware.PluginAuth(cfg))
+		{
+			plugins.GET("/config", pluginHandler.GetConfig)
+		}
 	}
 
 	return r
