@@ -71,15 +71,31 @@ $RECYCLE.BIN/
 # vercel
 .vercel
 
- backend/*/target/
- *.sql.bak
- docs/temp/
-sentinel/platform/server
-__pycache__/
-sentinel/.env
+# Compiled binaries
+platform/server
+sidecar/sentinel-sidecar
 
-# Dashboard build
-sentinel/dashboard/.next/
-sentinel/dashboard/package-lock.json
+# Archives
+*.tar.gz
+*.tar
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+*.sql.bak
+
+# Dashboard build output
+dashboard/.next/
+dashboard/package-lock.json
 package-lock.json
 
+# Docs temp
+docs/temp/
+
+# Claude Code internals (keep CLAUDE.md for project instructions)
+.claude/constraints.yaml
+.claude/decisions/
+.claude/dod.yaml
+.claude/settings*
+.claude/scheduled_tasks.json
